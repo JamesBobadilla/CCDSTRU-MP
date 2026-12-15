@@ -1,0 +1,208 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    int R_set[3][3];
+    int B_set[3][3];
+    int S_set[3][3];
+    int T_set[3][3];
+
+    int good_move; 
+    int go;
+    int start;
+    int over;
+    int found;
+    int val;
+} GameState;
+
+void PlayGame();
+void PrintBoard(GameState *state);
+void GameOver(GameState *state);
+
+void PrintBoard(GameState *state){
+    printf("  Current Board (Turn %d):\n\n", state->val);
+    printf("    0   1   2\n");
+
+    int i, j;
+    for (i = 0; i < 3; i++) {
+        printf(" %d ", i);
+
+        for (j = 0; j < 3; j++) {
+
+            if (state->R_set[i][j]) {
+                if (state->S_set[i][j]) printf("[\x1b[31mR\x1b[0m]");
+                else printf(" \x1b[31mR\x1b[0m ");
+            } else if (state->B_set[i][j]) {
+                if (state->S_set[i][j]) printf("[\x1b[34mB\x1b[0m]");
+                else printf(" \x1b[34mB\x1b[0m ");
+            } else {
+                printf(" . ");
+            }
+
+            if (j < 2) {
+                printf("|");
+            }
+        }
+        
+        printf("\n"); 
+
+        if (i < 2) {
+            printf("   ---+---+---\n"); 
+        }
+    }
+    printf("\n");
+}
+
+void GameOver(GameState *state){
+    if (state->over != 0) {
+        int count_R = 0, count_B = 0;
+        int i, j;
+
+        for(i = 0; i < 3; i++) {
+            for(j = 0; j < 3; j++) {
+                if (state->R_set[i][j]) count_R++;
+                if (state->B_set[i][j]) count_B++;
+            }
+        }
+
+        if (count_R > count_B) {
+            printf("Result: \x1b[31mR\x1b[0m wins!\n");
+        } else if (count_R < count_B) {
+            printf("Result: \x1b[34mB\x1b[0m wins!\n");
+        } else {
+            printf("Result: Draw!\n");
+        }
+    }
+}
+
+void PlayGame() {
+    GameState state = {0}; 
+    
+    state.go = 1;
+    state.start = 1;
+
+    int r, c;
+    int invalid_move = 0;
+
+    printf("--- Game Started ---\n\n");
+
+    while (!state.over) {
+        system("cls");
+        
+        if (invalid_move) {
+            printf(">>> INVALID MOVE! Try again. <<<\n\n");
+            invalid_move = 0;
+        }
+
+        if (state.start) {
+            printf("Setup Phase: Each player places one piece on an empty spot.\n\n");
+        } else {
+            printf("Normal Phase: Select your piece and select it again to expand.\n\n");
+        }
+        
+        PrintBoard(&state);
+        
+        printf("TURN %d: ", state.val + 1);
+
+        if (state.go == 1) {
+            printf("Player \x1b[31mR\x1b[0m's turn. ");
+        } else {
+            printf("Player \x1b[34mB\x1b[0m's turn. ");
+        }
+        
+        printf("Enter row and column (e.g. '1 1'): ");
+        
+        if (scanf("%d %d", &r, &c) != 2) {
+            while (getchar() != '\n');
+            
+            invalid_move = 1; 
+        } 
+        else {
+            int previous_turn = state.val;
+            
+            NextPlayerMove(&state, r, c);
+
+            if (state.val == previous_turn && !state.over) {
+                invalid_move = 1;
+            }
+        }
+    }
+
+    if (state.over) {
+        system("cls");
+        PrintBoard(&state);
+        printf("Game Over!\n");
+        GameOver(&state);
+        
+        printf("\nPress Enter to return to the Main Menu...");
+        while (getchar() != '\n');
+        getchar();
+    }
+}
+
+
+int main() {
+    int choice = 0;
+
+    while (choice != 3) {
+        system("cls");
+
+        printf("============================\n");
+        printf("          MAIN MENU          \n");
+        printf("============================\n");
+        printf("1. Start Game\n");
+        printf("2. Instructions\n");
+        printf("3. Quit\n");
+        printf("============================\n");
+        printf("Enter your choice: ");
+
+        if (scanf("%d", &choice) != 1) {
+            while (getchar() != '\n'); 
+        } 
+        else {
+            if (choice == 1) {
+                PlayGame();
+            } 
+            else if (choice == 2) {
+                system("cls");
+
+                printf("Goal of the Game\n\n");
+                printf("The game is played on a 3x3 grid. The objective is to have the most pieces on the board when the game ends.\n\n");
+        
+                printf("Starting the Game (Setup Phase)\n\n");
+                printf("Player 1 (\x1b[31mRed\x1b[0m) goes first and places a single piece anywhere on the empty board. This starting piece is automatically \"charged\" (Level 2).\n");
+                printf("Player 2 (\x1b[34mBlue\x1b[0m) then places their single piece anywhere else. This piece is also automatically \"charged\".\n\n");
+        
+                printf("Taking Your Turn\n\n");
+                printf("On your turn, you must click on a piece you already own.\n");
+                printf("Upgrading: If you click a normal piece (Level 1), it becomes \"charged\" (Level 2).\n");
+                printf("Exploding: If you click a charged piece, it explodes!\n\n");
+        
+                printf("How Explosions Work\n\n");
+                printf("When a piece explodes, it vanishes from its current spot and shoots pieces into neighboring squares.\n");
+                printf("Direction Matters: \x1b[31mRed\x1b[0m shoots pieces Up, Left, and Right. \x1b[34mBlue\x1b[0m shoots pieces Down, Left, and Right.\n");
+                printf("Hitting Empty Squares: You gain a new, normal piece on that square.\n");
+                printf("Hitting Your Own Normal Pieces: They immediately become charged.\n");
+                printf("Capturing Enemies: If your explosion hits an opponent's normal piece, you steal it! It changes to your color and becomes charged.\n");
+                printf("Chain Reactions: If your explosion hits any piece (yours or your opponent's) that is already charged, that piece will instantly explode too, causing a chain reaction!\n\n");
+        
+                printf("Winning the Game\n\n");
+                printf("The game ends instantly if any of these three things happen:\n");
+                printf("1. A player loses all of their pieces.\n");
+                printf("2. The board gets 3 spaces left.\n");
+                printf("3. The game reaches Turn 20.\n\n");
+                printf("Once the game ends, count the pieces. The player with the most pieces on the board wins (or it's a draw if there is a tie)!\n");
+                
+                printf("\nPress Enter to return to the Main Menu...");
+                while (getchar() != '\n');
+                getchar();
+            }
+            else if (choice == 3) {
+                system("cls");
+                printf("Exiting the game. Goodbye!\n");
+            } 
+        }
+    }
+
+    return 0; 
+}
